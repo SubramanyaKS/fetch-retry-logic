@@ -1,69 +1,65 @@
 # 🚀 fetch-retry-logic
-A lightweight, zero-dependency wrapper for the native Fetch API that adds exponential backoff, jitter, and customizable retry logic.
 
-## Why use this?
-Network requests fail. Whether it's a spotty mobile connection or a temporary server overload (503), failing immediately creates a poor user experience. fetch-retry-logic helps your app stay resilient by retrying failed requests automatically.
+[![npm version](https://img.shields.io/npm/v/fetch-retry-logic.svg)](https://www.npmjs.com/package/fetch-retry-logic)
+[![npm downloads](https://img.shields.io/npm/dm/fetch-retry-logic.svg)](https://www.npmjs.com/package/fetch-retry-logic)
+[![CI](https://github.com/SubramanyaKS/fetch-retry-logic/actions/workflows/ci.yml/badge.svg)](https://github.com/SubramanyaKS/fetch-retry-logic/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-- Zero Dependencies: Uses the native fetch you already know.
-- Exponential Backoff: Prevents "retry storms" by waiting longer after each failure.
-- Jitter Support: Randomizes delays to prevent synchronized server hits.
-- TypeScript First: Full type safety for your options.
+A lightweight, **zero-dependency** wrapper for the native Fetch API that adds exponential backoff, jitter, `Retry-After` handling (`429` & `503`), per-attempt timeouts, `onRetry` hooks, and `AbortSignal` support.
 
-## 📦 Installation
+## Features
+
+- ⚡ **Zero Dependencies:** Built directly on the native Fetch API.
+- 📈 **Exponential Backoff + Jitter:** Prevents retry storms with `maxBackoff` clamping.
+- ⏱️ **`Retry-After` Aware:** Honors both numeric (seconds) and HTTP-date `Retry-After` headers on `429` and `503` responses.
+- 🛑 **Abortable & Timeout Ready:** Supports standard `AbortSignal` and optional per-attempt `timeout`.
+- 🔒 **TypeScript First:** Exports `fetchRetry`, `FetchError`, `RetryOptions`, `RetryContext`, and `FetchRetryInit`.
+
+## Installation
 
 ```bash
 npm install fetch-retry-logic
 ```
 
-## 🛠️ Usage
-Use it exactly like a normal fetch, but with an optional retry configuration object.
-```ts
-import { fetchRetry } from 'fetch-retry-logic';
+## Usage
 
-const response = await fetchRetry('https://api.example.com/data', {
-  method: 'GET',
+```ts
+import { fetchRetry, type RetryOptions } from "fetch-retry-logic";
+
+const response = await fetchRetry("https://api.example.com/data", {
+  method: "GET",
   retry: {
-    retries: 5,
-    backoff: 1000,
+    retries: 4,
+    backoff: 500,
     jitter: true,
-    retryOn: [500, 503, 429]
-  }
+    maxBackoff: 15_000,
+    timeout: 5_000,
+    retryOn: [408, 429, 500, 502, 503, 504],
+    onRetry: ({ attempt, delay }) => {
+      console.warn(`Retry #${attempt} in ${Math.round(delay)}ms`);
+    },
+  },
 });
 
 const data = await response.json();
-
 ```
-## ⚙️ Configuration Options
 
+## Configuration Options
 
 | Option | Type | Default | Description |
-|-------|-----|-----------|------|
-| retries | number | 3 |Total number of retry attempts |
-| backoff | number | 1000 | Base delay in milliseconds. Doubles each attempt.|
-| jitter | boolean | true | Adds a small random offset to the backoff delay. |
-| retryOn | number[] | [408, 429, 500, 502, 503, 504] |HTTP status codes that trigger a retry.|
-| maxBackoff | number | 30000 | Maximum delay in milliseconds to which backoff is clamped. |
-
-## 🧪 Testing
-
-This library is fully tested with Vitest. To run the tests:
-
-```bash
-npm test
-```
-
-Notes:
-- The `retry` object is only used by `fetchRetry` and is not forwarded to the underlying `fetch` call.
-- When a `429` response includes a `Retry-After` header, the library will honor both numeric (seconds) and HTTP-date formats.
-- If you pass an `AbortSignal` via the `signal` option, the wait between retries is abortable and will stop immediately when signalled.
-
-## Contribution
-
-We welcome contributions! If you'd like to contribute to fetch-retry-logic, please follow our [Contribution Guidelines](https://github.com/SubramanyaKS/fetch-retry-logic/blob/main/CONTRIBUTING.md).
+| :--- | :--- | :--- | :--- |
+| `retries` | `number` | `3` | Total retry attempts after the initial request |
+| `backoff` | `number` | `1000` | Base delay in ms (doubles on each retry) |
+| `jitter` | `boolean` | `true` | Adds random jitter to the backoff delay |
+| `retryOn` | `number[]` | `[408, 429, 500, 502, 503, 504]` | HTTP status codes that trigger a retry |
+| `maxBackoff` | `number` | `30000` | Maximum delay cap in ms |
+| `timeout` | `number` | — | Optional per-attempt timeout in ms |
+| `onRetry` | `(ctx: RetryContext) => void` | — | Optional callback invoked before each retry wait |
 
 ## Author
+
 [Subramanya KS](https://github.com/SubramanyaKS)
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](./LICENSE) file for details.
+MIT — see [LICENSE](./LICENSE) for details.
